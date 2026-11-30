@@ -1,4 +1,4 @@
-From 0f90c966c16a9bb004dcce031ad68fa0a9780ce2 Mon Sep 17 00:00:00 2001
+From f079b29478f704c9bb21334fb39cc5d22cf67758 Mon Sep 17 00:00:00 2001
 From: Naresh <ghostwriternr@gmail.com>
 Date: Mon, 5 Oct 2026 10:04:50 +0100
 Subject: [PATCH] Add terminal launcher integration
@@ -19,10 +19,10 @@ Subject: [PATCH] Add terminal launcher integration
  create mode 100644 crates/terminal_view/src/terminal_launcher.rs
 
 diff --git a/Cargo.lock b/Cargo.lock
-index aaf8740..5dc48e9 100644
+index 3d57d3c..0dcc974 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
-@@ -18344,6 +18344,7 @@ dependencies = [
+@@ -18133,6 +18133,7 @@ dependencies = [
   "language",
   "log",
   "menu",
@@ -30,9 +30,9 @@ index aaf8740..5dc48e9 100644
   "pretty_assertions",
   "project",
   "regex",
-@@ -18358,11 +18359,13 @@ dependencies = [
+@@ -18147,11 +18148,13 @@ dependencies = [
   "shellexpand",
-  "shlex 1.3.0",
+  "shlex 2.0.1",
   "task",
 + "tempfile",
   "terminal",
@@ -45,10 +45,10 @@ index aaf8740..5dc48e9 100644
   "zed_actions",
  ]
 diff --git a/crates/agent_ui/src/agent_panel.rs b/crates/agent_ui/src/agent_panel.rs
-index 8a14624..ba3a3eb 100644
+index 78a91d1..487c4a8 100644
 --- a/crates/agent_ui/src/agent_panel.rs
 +++ b/crates/agent_ui/src/agent_panel.rs
-@@ -2043,12 +2043,16 @@ impl AgentPanel {
+@@ -2057,12 +2057,16 @@ impl AgentPanel {
          self.pending_terminal_spawn = Some(terminal_id);
          let terminal_working_directory = working_directory.clone();
          let init_command = Self::terminal_init_command(run_init_command, cx);
@@ -66,7 +66,7 @@ index 8a14624..ba3a3eb 100644
              let terminal = match terminal_task.await {
                  Ok(terminal) => terminal,
                  Err(error) => {
-@@ -2097,6 +2101,7 @@ impl AgentPanel {
+@@ -2111,6 +2115,7 @@ impl AgentPanel {
      fn create_terminal_shell(
          &mut self,
          working_directory: Option<PathBuf>,
@@ -74,7 +74,7 @@ index 8a14624..ba3a3eb 100644
          cx: &mut Context<Self>,
      ) -> Task<Result<Entity<terminal::Terminal>>> {
          // A real shell ties the spawn's timing to the host, so a test that needs
-@@ -2111,7 +2116,7 @@ impl AgentPanel {
+@@ -2125,7 +2130,7 @@ impl AgentPanel {
          }
  
          self.project.update(cx, |project, cx| {
@@ -83,7 +83,7 @@ index 8a14624..ba3a3eb 100644
          })
      }
  
-@@ -7772,6 +7777,7 @@ mod tests {
+@@ -7947,6 +7952,7 @@ mod tests {
          let (panel, mut cx) = setup_panel(cx).await;
          cx.executor().allow_parking();
          cx.update(|_, cx| {
@@ -91,7 +91,7 @@ index 8a14624..ba3a3eb 100644
              let mut settings = AgentSettings::get_global(cx).clone();
              // `init_ran_42` is the command's output, not its echoed text, so finding
              // it proves the shell executed the command rather than just echoing it.
-@@ -7783,6 +7789,13 @@ mod tests {
+@@ -7958,6 +7964,13 @@ mod tests {
              terminal_settings.shell = task::Shell::Program("/bin/sh".to_string());
              TerminalSettings::override_global(terminal_settings, cx);
          });
@@ -105,7 +105,7 @@ index 8a14624..ba3a3eb 100644
  
          let terminal_id = TerminalId::new();
          panel.update_in(&mut cx, |panel, window, cx| {
-@@ -9414,6 +9427,79 @@ mod tests {
+@@ -9847,6 +9860,79 @@ mod tests {
          (panel, cx)
      }
  
@@ -186,10 +186,10 @@ index 8a14624..ba3a3eb 100644
          cx: &mut TestAppContext,
      ) -> (Entity<AgentPanel>, VisualTestContext) {
 diff --git a/crates/project/src/terminals.rs b/crates/project/src/terminals.rs
-index 2d8a37c..cf45d49 100644
+index c7f5990..969e118 100644
 --- a/crates/project/src/terminals.rs
 +++ b/crates/project/src/terminals.rs
-@@ -284,9 +284,10 @@ impl Project {
+@@ -285,9 +285,10 @@ impl Project {
      pub fn create_terminal_shell(
          &mut self,
          cwd: Option<PathBuf>,
@@ -201,7 +201,7 @@ index 2d8a37c..cf45d49 100644
      }
  
      /// Creates a local terminal even if the project is remote.
-@@ -294,6 +295,7 @@ impl Project {
+@@ -295,6 +296,7 @@ impl Project {
      /// In local projects: opens in the project directory (same as regular terminals).
      pub fn create_local_terminal(
          &mut self,
@@ -209,7 +209,7 @@ index 2d8a37c..cf45d49 100644
          cx: &mut Context<Self>,
      ) -> Task<Result<Entity<Terminal>>> {
          let working_directory = if self.remote_client.is_some() {
-@@ -303,7 +305,7 @@ impl Project {
+@@ -304,7 +306,7 @@ impl Project {
              // Local project: use project directory like normal terminals
              self.active_project_directory(cx).map(|p| p.to_path_buf())
          };
@@ -218,7 +218,7 @@ index 2d8a37c..cf45d49 100644
      }
  
      /// Internal method for creating terminal shells.
-@@ -313,6 +315,7 @@ impl Project {
+@@ -314,6 +316,7 @@ impl Project {
          &mut self,
          cwd: Option<PathBuf>,
          force_local: bool,
@@ -226,10 +226,10 @@ index 2d8a37c..cf45d49 100644
          cx: &mut Context<Self>,
      ) -> Task<Result<Entity<Terminal>>> {
          let path = cwd.map(|p| Arc::from(&*p));
-@@ -374,8 +377,8 @@ impl Project {
-         let lang_registry = self.languages.clone();
-         cx.spawn(async move |project, cx| {
-             let shell_kind = ShellKind::new(&shell, path_style.is_windows());
+@@ -402,8 +405,8 @@ impl Project {
+             };
+             let shell_program = remote_shell.as_ref().map(Shell::program).unwrap_or(shell);
+             let shell_kind = ShellKind::new(&shell_program, path_style.is_windows());
 -            let mut env = env_task.await.unwrap_or_default();
 -            env.extend(settings.env);
 +            let env = merge_terminal_env(env_task.await.unwrap_or_default(), settings.env);
@@ -237,7 +237,7 @@ index 2d8a37c..cf45d49 100644
  
              let activation_script = maybe!(async {
                  for toolchain in toolchains {
-@@ -455,11 +458,12 @@ impl Project {
+@@ -491,11 +494,12 @@ impl Project {
          terminal: &Entity<Terminal>,
          cx: &mut Context<'_, Project>,
          cwd: Option<PathBuf>,
@@ -251,7 +251,7 @@ index 2d8a37c..cf45d49 100644
          }
          let local_path = if self.is_via_remote_server() {
              None
-@@ -467,7 +471,7 @@ impl Project {
+@@ -503,7 +507,7 @@ impl Project {
              cwd
          };
  
@@ -260,7 +260,7 @@ index 2d8a37c..cf45d49 100644
          cx.spawn(async |project, cx| {
              let terminal = builder.await?;
              project.update(cx, |project, cx| {
-@@ -693,6 +697,14 @@ fn quote_prepared_task_arg_for_activation<'a>(
+@@ -729,6 +733,14 @@ fn quote_prepared_task_arg_for_activation<'a>(
      shell_kind.try_quote(arg)
  }
  
@@ -275,8 +275,8 @@ index 2d8a37c..cf45d49 100644
  fn quote_cmd_command_arg_for_outer_shell(arg: &str, shell_kind: ShellKind) -> Option<String> {
      match shell_kind {
          ShellKind::PowerShell | ShellKind::Pwsh => Some(format!("'{}'", arg.replace('\'', "''"))),
-@@ -713,6 +725,22 @@ mod tests {
-     use super::*;
+@@ -750,6 +762,22 @@ mod tests {
+     use gpui::TestAppContext;
      use pretty_assertions::assert_eq;
  
 +    #[test]
@@ -299,10 +299,10 @@ index 2d8a37c..cf45d49 100644
          SpawnInTerminal {
              command: Some("cmd.exe".to_string()),
 diff --git a/crates/terminal/src/terminal.rs b/crates/terminal/src/terminal.rs
-index 6bbd5fa..f27d21d 100644
+index ca6e4f8..9ba3c54 100644
 --- a/crates/terminal/src/terminal.rs
 +++ b/crates/terminal/src/terminal.rs
-@@ -3212,13 +3212,20 @@ impl Terminal {
+@@ -3275,13 +3275,20 @@ impl Terminal {
          self.vi_mode_enabled
      }
  
@@ -326,7 +326,7 @@ index 6bbd5fa..f27d21d 100644
              self.template.alternate_scroll,
              self.template.max_scroll_history_lines,
 diff --git a/crates/terminal_view/Cargo.toml b/crates/terminal_view/Cargo.toml
-index 53ac2eb..96d7787 100644
+index de0b777..ecd35e4 100644
 --- a/crates/terminal_view/Cargo.toml
 +++ b/crates/terminal_view/Cargo.toml
 @@ -29,6 +29,7 @@ itertools.workspace = true
@@ -334,10 +334,10 @@ index 53ac2eb..96d7787 100644
  log.workspace = true
  menu.workspace = true
 +net.workspace = true
- pretty_assertions.workspace = true
  project.workspace = true
  regex.workspace = true
-@@ -40,11 +41,13 @@ serde_json.workspace = true
+ schemars.workspace = true
+@@ -39,11 +40,13 @@ serde_json.workspace = true
  settings.workspace = true
  shellexpand.workspace = true
  shlex.workspace = true
@@ -1777,7 +1777,7 @@ index 0000000..c8d9d13
 +    }
 +}
 diff --git a/crates/terminal_view/src/terminal_panel.rs b/crates/terminal_view/src/terminal_panel.rs
-index 9d0eb37..2d44e78 100644
+index ca6d162..9b3479c 100644
 --- a/crates/terminal_view/src/terminal_panel.rs
 +++ b/crates/terminal_view/src/terminal_panel.rs
 @@ -5,6 +5,9 @@ use crate::{
@@ -1837,7 +1837,7 @@ index 9d0eb37..2d44e78 100644
          };
          terminal_panel.apply_tab_bar_buttons(&terminal_panel.active_pane, cx);
          terminal_panel
-@@ -569,6 +598,7 @@ impl TerminalPanel {
+@@ -584,6 +613,7 @@ impl TerminalPanel {
          } else {
              false
          };
@@ -1845,7 +1845,7 @@ index 9d0eb37..2d44e78 100644
          cx.spawn_in(window, async move |panel, cx| {
              let terminal = project
                  .update(cx, |project, cx| match terminal_view {
-@@ -576,8 +606,9 @@ impl TerminalPanel {
+@@ -591,8 +621,9 @@ impl TerminalPanel {
                          &view.read(cx).terminal.clone(),
                          cx,
                          working_directory,
@@ -1856,7 +1856,7 @@ index 9d0eb37..2d44e78 100644
                  })
                  .await
                  .log_err()?;
-@@ -629,6 +660,168 @@ impl TerminalPanel {
+@@ -644,6 +675,168 @@ impl TerminalPanel {
              .detach_and_log_err(cx);
      }
  
@@ -2025,7 +2025,7 @@ index 9d0eb37..2d44e78 100644
      pub fn spawn_task(
          &mut self,
          task: &SpawnInTerminal,
-@@ -659,7 +852,8 @@ impl TerminalPanel {
+@@ -674,7 +867,8 @@ impl TerminalPanel {
              task.shell.clone()
          };
  
@@ -2035,7 +2035,7 @@ index 9d0eb37..2d44e78 100644
  
          if task.allow_concurrent_runs && task.use_new_terminal {
              return self.spawn_in_new_terminal(task, window, cx);
-@@ -749,11 +943,15 @@ impl TerminalPanel {
+@@ -764,11 +958,15 @@ impl TerminalPanel {
          if center_pane_has_focus && active_center_item_is_terminal {
              let working_directory = default_working_directory(workspace, cx);
              let local = action.local;
@@ -2053,7 +2053,7 @@ index 9d0eb37..2d44e78 100644
                  }
              })
              .detach_and_log_err(cx);
-@@ -943,13 +1141,20 @@ impl TerminalPanel {
+@@ -958,13 +1156,20 @@ impl TerminalPanel {
                  anyhow::bail!("terminal not yet supported for collaborative projects");
              }
              let project = workspace.read_with(cx, |workspace, _| workspace.project().clone())?;
@@ -2076,9 +2076,9 @@ index 9d0eb37..2d44e78 100644
                      .await
              };
  
-@@ -1884,6 +2089,113 @@ mod tests {
+@@ -1899,6 +2104,113 @@ mod tests {
      use settings::SettingsStore;
-     use workspace::{MultiWorkspace, WorkspaceId};
+     use workspace::{MultiWorkspace, SaveIntent, WorkspaceId};
  
 +    #[test]
 +    fn terminal_control_context_env_overrides_stale_workspace_token() {
@@ -2190,7 +2190,7 @@ index 9d0eb37..2d44e78 100644
      #[test]
      fn test_prepare_empty_task() {
          let input = SpawnInTerminal::default();
-@@ -3013,7 +3325,7 @@ mod tests {
+@@ -3091,7 +3403,7 @@ mod tests {
              .update(cx, |multi_workspace, window, cx| {
                  multi_workspace.workspace().update(cx, |workspace, cx| {
                      TerminalPanel::add_center_terminal(workspace, window, cx, |project, cx| {
@@ -2199,7 +2199,7 @@ index 9d0eb37..2d44e78 100644
                      })
                  })
              })
-@@ -3182,7 +3494,7 @@ mod tests {
+@@ -3260,7 +3572,7 @@ mod tests {
              .update(cx, |multi_workspace, window, cx| {
                  multi_workspace.workspace().update(cx, |workspace, cx| {
                      TerminalPanel::add_center_terminal(workspace, window, cx, |project, cx| {
@@ -2208,7 +2208,7 @@ index 9d0eb37..2d44e78 100644
                      })
                  })
              })
-@@ -3272,7 +3584,7 @@ mod tests {
+@@ -3350,7 +3662,7 @@ mod tests {
              .update(cx, |multi_workspace, window, cx| {
                  multi_workspace.workspace().update(cx, |workspace, cx| {
                      TerminalPanel::add_center_terminal(workspace, window, cx, |project, cx| {
@@ -2218,7 +2218,7 @@ index 9d0eb37..2d44e78 100644
                  })
              })
 diff --git a/crates/terminal_view/src/terminal_view.rs b/crates/terminal_view/src/terminal_view.rs
-index 7651034..07ac01d 100644
+index cc12167..d3ef4a9 100644
 --- a/crates/terminal_view/src/terminal_view.rs
 +++ b/crates/terminal_view/src/terminal_view.rs
 @@ -1,13 +1,16 @@
@@ -2236,8 +2236,8 @@ index 7651034..07ac01d 100644
  };
 +use futures::channel::oneshot;
  use gpui::{
-     Action, AnyElement, App, ClipboardEntry, DismissEvent, Entity, EventEmitter, ExternalPaths,
-     FocusHandle, Focusable, Font, KeyContext, KeyDownEvent, Keystroke, MouseButton, MouseDownEvent,
+     Action, AnyElement, App, ClipboardEntry, Corners, DismissEvent, Entity, EventEmitter,
+     ExternalPaths, FocusHandle, Focusable, Font, KeyContext, KeyDownEvent, Keystroke, MouseButton,
 @@ -106,6 +109,7 @@ actions!(
  pub struct RenameTerminal;
  
@@ -2246,7 +2246,7 @@ index 7651034..07ac01d 100644
      terminal_panel::init(cx);
  
      register_serializable_item::<TerminalView>(cx);
-@@ -222,11 +226,15 @@ impl TerminalView {
+@@ -230,11 +234,15 @@ impl TerminalView {
      ) {
          let local = action.local;
          let working_directory = default_working_directory(workspace, cx);
@@ -2264,7 +2264,7 @@ index 7651034..07ac01d 100644
              }
          })
          .detach_and_log_err(cx);
-@@ -1822,11 +1830,17 @@ impl Item for TerminalView {
+@@ -1903,11 +1911,17 @@ impl Item for TerminalView {
          window: &mut Window,
          cx: &mut Context<Self>,
      ) -> Task<Option<Entity<Self>>> {
@@ -2283,7 +2283,7 @@ index 7651034..07ac01d 100644
          }) else {
              return Task::ready(None);
          };
-@@ -1976,57 +1990,172 @@ impl SerializableItem for TerminalView {
+@@ -2057,57 +2071,172 @@ impl SerializableItem for TerminalView {
          window: &mut Window,
          cx: &mut App,
      ) -> Task<anyhow::Result<Entity<Self>>> {
@@ -2501,7 +2501,7 @@ index 7651034..07ac01d 100644
  impl SearchableItem for TerminalView {
      type Match = Range;
  
-@@ -3182,6 +3311,88 @@ mod tests {
+@@ -3397,6 +3526,88 @@ mod tests {
              .unwrap();
      }
  
@@ -2590,7 +2590,7 @@ index 7651034..07ac01d 100644
      // Terminal rename tests
  
      #[gpui::test]
-@@ -3191,7 +3402,9 @@ mod tests {
+@@ -3406,7 +3617,9 @@ mod tests {
          let (project, workspace) = init_test(cx).await;
  
          let terminal = project
@@ -2601,7 +2601,7 @@ index 7651034..07ac01d 100644
              .await
              .unwrap();
  
-@@ -3221,7 +3434,9 @@ mod tests {
+@@ -3436,7 +3649,9 @@ mod tests {
          let (project, workspace) = init_test(cx).await;
  
          let terminal = project
@@ -2612,7 +2612,7 @@ index 7651034..07ac01d 100644
              .await
              .unwrap();
  
-@@ -3252,7 +3467,9 @@ mod tests {
+@@ -3467,7 +3682,9 @@ mod tests {
          let (project, workspace) = init_test(cx).await;
  
          let terminal = project
@@ -2623,7 +2623,7 @@ index 7651034..07ac01d 100644
              .await
              .unwrap();
  
-@@ -3289,7 +3506,9 @@ mod tests {
+@@ -3504,7 +3721,9 @@ mod tests {
          let (project, workspace) = init_test(cx).await;
  
          let terminal = project
@@ -2634,7 +2634,7 @@ index 7651034..07ac01d 100644
              .await
              .unwrap();
  
-@@ -3321,7 +3540,9 @@ mod tests {
+@@ -3536,7 +3755,9 @@ mod tests {
          let (project, workspace) = init_test(cx).await;
  
          let terminal = project
@@ -2645,7 +2645,7 @@ index 7651034..07ac01d 100644
              .await
              .unwrap();
  
-@@ -3531,7 +3752,9 @@ mod tests {
+@@ -3746,7 +3967,9 @@ mod tests {
          let (project, workspace) = init_test(cx).await;
  
          let terminal = project
@@ -2657,10 +2657,10 @@ index 7651034..07ac01d 100644
              .unwrap();
  
 diff --git a/crates/workspace/src/workspace.rs b/crates/workspace/src/workspace.rs
-index 2c61376..2abc395 100644
+index 0dbfd52..bc3ab29 100644
 --- a/crates/workspace/src/workspace.rs
 +++ b/crates/workspace/src/workspace.rs
-@@ -1521,6 +1521,7 @@ pub enum Event {
+@@ -1582,6 +1582,7 @@ pub enum Event {
      ModalOpened,
      Activate,
      PanelAdded(AnyView),
@@ -2668,7 +2668,7 @@ index 2c61376..2abc395 100644
      WorktreeCreationChanged,
  }
  
-@@ -1640,6 +1641,7 @@ pub struct Workspace {
+@@ -1717,6 +1718,7 @@ pub struct Workspace {
      open_in_dev_container: bool,
      _dev_container_task: Option<Task<Result<()>>>,
      _panels_task: Option<Task<Result<()>>>,
@@ -2676,7 +2676,7 @@ index 2c61376..2abc395 100644
      sidebar_focus_handle: Option<FocusHandle>,
      multi_workspace: Option<WeakEntity<MultiWorkspace>>,
      /// Shared with the parent `MultiWorkspace` and any sibling workspaces: holds
-@@ -2110,6 +2112,7 @@ impl Workspace {
+@@ -2181,6 +2183,7 @@ impl Workspace {
              bottom_dock,
              right_dock,
              _panels_task: None,
@@ -2684,7 +2684,7 @@ index 2c61376..2abc395 100644
              project: project.clone(),
              follower_states: Default::default(),
              last_leaders_by_pane: Default::default(),
-@@ -2923,6 +2926,15 @@ impl Workspace {
+@@ -3016,6 +3019,15 @@ impl Workspace {
          self._panels_task.take()
      }
  
@@ -2701,10 +2701,10 @@ index 2c61376..2abc395 100644
          &self.app_state.user_store
      }
 diff --git a/crates/zed/src/zed.rs b/crates/zed/src/zed.rs
-index 4034efd..fb6a902 100644
+index 4f6f547..598e52f 100644
 --- a/crates/zed/src/zed.rs
 +++ b/crates/zed/src/zed.rs
-@@ -811,6 +811,7 @@ fn initialize_panels(window: &mut Window, cx: &mut Context<Workspace>) -> Task<a
+@@ -812,6 +812,7 @@ fn initialize_panels(window: &mut Window, cx: &mut Context<Workspace>) -> Task<a
  
          workspace_handle.update(cx, |workspace, cx| {
              workspace.finish_dock_restoration(cx);
@@ -2713,5 +2713,5 @@ index 4034efd..fb6a902 100644
  
          anyhow::Ok(())
 -- 
-2.55.0
+2.56.1
 
