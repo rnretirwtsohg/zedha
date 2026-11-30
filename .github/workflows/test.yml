@@ -37,7 +37,7 @@ jobs:
 
   targeted-tests:
     name: Targeted Zedha tests
-    runs-on: blacksmith-6vcpu-macos-15
+    runs-on: blacksmith-6vcpu-macos-26
     needs: patch-apply
     steps:
       - uses: actions/checkout@v4

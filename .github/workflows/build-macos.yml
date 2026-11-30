@@ -48,7 +48,7 @@ jobs:
     name: Build Zedha DMG
     if: github.repository == 'rnretirwtsohg/zedha'
     # Blacksmith macOS is Apple Silicon only. Keep GitHub-hosted Intel for x86_64.
-    runs-on: ${{ inputs.target == 'x86_64-apple-darwin' && 'macos-15-intel' || 'blacksmith-12vcpu-macos-15' }}
+    runs-on: ${{ inputs.target == 'x86_64-apple-darwin' && 'macos-15-intel' || 'blacksmith-12vcpu-macos-26' }}
     env:
       TARGET: ${{ inputs.target || 'aarch64-apple-darwin' }}
     steps:
